@@ -1,4 +1,4 @@
-import {money,round,calculate,paid,due,readingFor,ledger} from './logic.js';
+import {money,round,calculate,paid,due,readingFor,ledger} from './logic.js?v=11';
 import {firebaseConfig} from './firebase-config.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state={tenants:[],bills:[],payments:[]},view='overview',selectedTenant=null,showDeleted=false,month=new Date().toLocaleDateString('en-CA').slice(0,7),user=null,cloud=null,unsubs=[],ready=false,installPrompt;
