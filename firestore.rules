@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the Rentbook owner can access records. Other users are denied.
+    function owner(uid) { return request.auth != null && request.auth.uid == uid && uid == 'TOQzyN8lt3RjG1c6NerY9nMpA192'; }
+    match /users/{uid}/{collection}/{record} {
+      allow read: if owner(uid) && collection in ['tenants', 'bills', 'payments'];
+      allow create, update: if owner(uid) && collection in ['tenants', 'bills', 'payments'] && request.resource.data.id == record;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {calculate,readingFor,paid,due} from './logic.js';
+test('meter reading produces correct monthly electricity and total',()=>assert.deepEqual(calculate(1250,1385,8,6000),{units:135,electricity:1080,total:7080}));
+test('invalid or decreasing readings are rejected',()=>{assert.throws(()=>calculate(100,90,8,6000));assert.throws(()=>calculate(0,NaN,8,6000));assert.throws(()=>calculate(0,100,-1,6000));});
+test('fractional electricity rounds to currency precision',()=>assert.equal(calculate(10,10.3,7.33,100).total,102.2));
+test('previous month is retrieved and duplicate or backdated bills rejected',()=>{const t={id:'a',initial:50};const bills=[{tenantId:'a',month:'2026-11',current:100}];assert.equal(readingFor(t,bills,'2026-12'),100);assert.equal(readingFor(t,[],'2026-12'),50);assert.throws(()=>readingFor(t,bills,'2026-11'));assert.throws(()=>readingFor(t,bills,'2026-10'));});
+test('partial payments are applied only to their bill',()=>{const b={id:'a',total:1000};const p=[{billId:'a',amount:200},{billId:'a',amount:300},{billId:'b',amount:900}];assert.equal(paid(b,p),500);assert.equal(due(b,p),500);assert.equal(due(b,[...p,{billId:'a',amount:500}]),0);});
+import {ledger} from './logic.js';
+const monthly=[{id:'jan',tenantId:'t',month:'2026-01',total:6000},{id:'feb',tenantId:'t',month:'2026-02',total:6000}];
+test('unpaid previous month carries forward without doubling charges',()=>{const a=ledger(monthly,[{billId:'jan',amount:4000}],'t');assert.equal(a.entries.feb.opening,2000);assert.equal(a.entries.feb.statementTotal,8000);assert.equal(a.balance,8000);assert.equal(Object.values(a.entries).reduce((s,e)=>s+e.due,0),8000);});
+test('overpayment becomes credit and reduces the next bill',()=>{const a=ledger(monthly,[{billId:'jan',amount:7000}],'t');assert.equal(a.entries.feb.opening,-1000);assert.equal(a.entries.feb.statementTotal,5000);assert.equal(a.entries.feb.due,5000);assert.equal(a.balance,5000);assert.equal(ledger(monthly.slice(0,1),[{billId:'jan',amount:7000}],'t').credit,1000);});
+test('later payment settles oldest arrears first',()=>{const a=ledger(monthly,[{billId:'jan',amount:4000},{billId:'feb',amount:3000}],'t');assert.equal(a.entries.jan.due,0);assert.equal(a.entries.feb.paid,1000);assert.equal(a.balance,5000);});
+test('credit survives multiple months and stays isolated by tenant',()=>{const a=ledger([...monthly,{id:'other',tenantId:'other',month:'2026-01',total:500}],[{billId:'jan',amount:15000},{billId:'other',amount:10}],'t');assert.equal(a.credit,3000);assert.equal(a.pending,0);assert.equal(a.balance,-3000);});
